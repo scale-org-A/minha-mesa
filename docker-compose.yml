@@ -1,0 +1,82 @@
+services:
+  back:
+    container_name: back
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    networks:
+      - private_network
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://database:5432/minha-mesa
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=1131
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_HOST=cache
+      - SPRING_CACHE_TYPE=redis
+    depends_on:
+      - database
+      - cache
+
+  storage:
+    image: minio/minio:latest
+    container_name: storage
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    networks:
+      - private_network
+    volumes:
+      - minio_data:/data
+
+
+  front:
+    build:
+      context: ./frontend\minha-mesa
+      dockerfile: Dockerfile
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend/minha-mesa:/app
+      - /app/node_modules
+    networks:
+      - public_network
+    depends_on:
+      - back
+
+  database:
+    container_name: database
+    image: postgres:16
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=1131
+      - POSTGRES_DB=minha-mesa
+    ports:
+      - "5432:5432"
+    networks:
+      - private_network
+    volumes:
+      - database_data:/var/lib/postgresql/data
+
+  cache:
+    container_name: cache
+    image: redis
+    ports:
+      - "6379:6379"
+    networks:
+      private_network:
+
+volumes:
+  database_data:
+  minio_data:
+
+networks:
+  private_network:
+    driver: bridge
+  public_network:
+    driver: bridge
